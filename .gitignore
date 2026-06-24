@@ -1,0 +1,43 @@
+# --- Python Ignore ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+env/
+
+# --- Node / Next.js Ignore ---
+node_modules/
+.next/
+out/
+build/
+dist/
+.npm
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- Local Databases & Data Files ---
+data/
+*.db
+*.json
+!package.json
+!tsconfig.json
+!plugin.json
+!metadata.json
+
+# --- Environmental Configurations ---
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# --- OS System Files ---
+.DS_Store
+Thumbs.db
+desktop.ini
