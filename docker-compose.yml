@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: researchpassword
       POSTGRES_DB: researchgpt
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
@@ -39,12 +39,47 @@ services:
     container_name: researchgpt-chroma
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "8002:8000"
     environment:
       - IS_PERSISTENT=TRUE
       - PERSIST_DIRECTORY=/chroma/data
     volumes:
       - chromadata:/chroma/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: researchgpt-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://researchuser:researchpassword@postgres:5432/researchgpt
+      - CHROMA_HOST=chroma
+      - CHROMA_PORT=8000
+      - MONGODB_URL=mongodb://mongodb:27017
+      - NEO4J_URI=bolt://neo4j:7687
+    depends_on:
+      - postgres
+      - mongodb
+      - neo4j
+      - chroma
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: researchgpt-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - backend
 
 volumes:
   pgdata:

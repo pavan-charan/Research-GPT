@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { useStore } from "@/store/useStore";
+import { useStore, getHeaders } from "@/store/useStore";
 import { 
   ArrowLeft, MessageSquare, BookOpen, Layers, Sparkles, Database, FileText, 
   Upload, Trash2, Send, Download, Loader2, Edit3, Save, ZoomIn, Play 

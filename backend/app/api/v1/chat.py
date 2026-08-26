@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Optional, Any
 from pydantic import BaseModel
 from app.db.postgres import get_db
 from app.models.postgres_models import ChatConversation, ChatMessage, Project, User
@@ -23,8 +23,7 @@ class ConversationOut(BaseModel):
     class Config:
         from_attributes = True
 
-# Import Any for type schemas
-from typing import Any
+
 
 class QueryRequest(BaseModel):
     query: str

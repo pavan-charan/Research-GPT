@@ -46,12 +46,14 @@ c:/Users/sirap/OneDrive/Desktop/python/Research_Rag/
 
 ## 🚀 Setup & Launch Instructions
 
-### 1. Database Services (Docker Compose)
-Launch the databases locally using docker-compose. This starts PostgreSQL, MongoDB, Neo4j, and ChromaDB:
+### 1. Full-Stack Docker Launch (Recommended)
+Launch the entire system (Frontend, Backend, PostgreSQL, MongoDB, Neo4j, and ChromaDB) with a single command:
 ```bash
-docker-compose up -d
+docker-compose up -d --build
 ```
-*Note: The backend has built-in offline fallbacks (SQLite for Postgres, local directory JSON for MongoDB/Neo4j/ChromaDB), allowing you to run and verify the codebase immediately even without Docker.*
+- **Web App UI**: `http://localhost:3000`
+- **FastAPI API & Docs**: `http://localhost:8000/docs`
+- **Neo4j Dashboard**: `http://localhost:7474` (User: `neo4j`, Password: `researchpassword`)
 
 ### 2. Configure Environment Variables
 Copy `.env.example` to `.env` and fill in your LLM API keys:

@@ -12,6 +12,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Import all models so they register with Base BEFORE create_all
+from app.models.postgres_models import User, Project, Paper, Annotation, ChatConversation, ChatMessage, AnalyticsLog  # noqa: F401
+
 # Create SQL Tables automatically on startup
 try:
     logger.info("Bootstrapping relational database tables...")
@@ -27,10 +30,10 @@ app = FastAPI(
     docs_url="/docs" if settings.DEBUG else None
 )
 
-# CORS configurations
+# CORS configurations - dynamic regex matching for all local dev origins and ports
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # In production, restrict this to specific frontend URL
+    allow_origin_regex=r"https?://.*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

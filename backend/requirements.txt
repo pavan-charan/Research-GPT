@@ -21,12 +21,12 @@ python-docx
 python-pptx
 reportlab
 python-jose[cryptography]
-passlib[bcrypt]
+bcrypt
 python-multipart
 websockets
-bcrypt
 pytest
 httpx
 pandas
 jinja2
 email-validator
+# cache-bust: 2026-08-04-v2

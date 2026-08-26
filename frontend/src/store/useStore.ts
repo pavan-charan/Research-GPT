@@ -53,8 +53,8 @@ interface StoreState {
   // Actions
   init: () => void;
   setError: (msg: string | null) => void;
-  login: (email: string, password: str) => Promise<boolean>;
-  register: (email: string, password: str, fullName: str) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<boolean>;
+  register: (email: string, password: string, fullName: string) => Promise<boolean>;
   logout: () => void;
   
   fetchProjects: () => Promise<void>;
@@ -75,7 +75,7 @@ interface StoreState {
 }
 
 // Helper headers
-const getHeaders = (token: string | null) => {
+export const getHeaders = (token: string | null) => {
   const h: any = { "Content-Type": "application/json" };
   if (token) {
     h["Authorization"] = `Bearer ${token}`;

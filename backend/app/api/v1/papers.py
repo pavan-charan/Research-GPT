@@ -2,6 +2,7 @@ import os
 import shutil
 import uuid
 import logging
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, BackgroundTasks, status
 from sqlalchemy.orm import Session
 from typing import List, Optional

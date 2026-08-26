@@ -6,7 +6,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 from app.db.postgres import get_db
 from app.models.postgres_models import Project, User
@@ -24,8 +24,6 @@ class SlideItem(BaseModel):
     layout: str = "bullets" # title, bullets
     speaker_notes: Optional[str] = None
 
-# Import Optional from typing
-from typing import Optional
 
 class PresentationCreate(BaseModel):
     project_id: str

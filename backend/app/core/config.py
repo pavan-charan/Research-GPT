@@ -29,12 +29,16 @@ class Settings(BaseSettings):
     
     # ChromaDB
     CHROMA_HOST: str = "localhost"
-    CHROMA_PORT: int = 8000
+    CHROMA_PORT: int = 8002
     
     # LLM API Keys
     GEMINI_API_KEY: Optional[str] = None
     OPENAI_API_KEY: Optional[str] = None
     ANTHROPIC_API_KEY: Optional[str] = None
+    ZAI_API_KEY: Optional[str] = None
+    ZHIPU_API_KEY: Optional[str] = None
+    GLM_API_KEY: Optional[str] = None
+    ZAI_MODEL: str = "glm-4.5-air"
     
     # Embeddings
     EMBEDDING_PROVIDER: str = "local" # local, gemini, openai

@@ -1,3 +1,4 @@
+from typing import Dict, Optional
 from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -21,10 +22,7 @@ class UserLogin(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
-    user: Dict = None # We override the type below
-
-# Let's import Dict from typing
-from typing import Dict
+    user: Optional[Dict] = None
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(user_in: UserRegister, db: Session = Depends(get_db)):

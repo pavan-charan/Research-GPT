@@ -9,15 +9,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#090D1A",       # Deep space dark background
-        surface: "#111726",          # Dark panel background
-        borderGlow: "#1E293B",       # Subtle card borders
-        brandBlue: "#00E5FF",        # Electric blue accent
+        background: "#090D1A",       // Deep space dark background
+        surface: "#111726",          // Dark panel background
+        borderGlow: "#1E293B",       // Subtle card borders
+        brandBlue: "#00E5FF",        // Electric blue accent
         brandBlueHover: "#00B0FF",
-        brandPurple: "#D500F9",      # Purple highlights
+        brandPurple: "#D500F9",      // Purple highlights
         brandPurpleHover: "#AA00FF",
-        textPrimary: "#F8FAFC",      # High contrast white/slate
-        textSecondary: "#94A3B8",    # Slate gray for paragraphs
+        textPrimary: "#F8FAFC",      // High contrast white/slate
+        textSecondary: "#94A3B8",    // Slate gray for paragraphs
       },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",

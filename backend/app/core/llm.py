@@ -60,6 +60,35 @@ class LLMService:
             except Exception as e:
                 logger.error(f"OpenAI generation error: {e}. Trying next provider...")
 
+        # Try Z AI / Zhipu GLM
+        zai_key = settings.ZAI_API_KEY or settings.ZHIPU_API_KEY or settings.GLM_API_KEY
+        if zai_key:
+            try:
+                from openai import OpenAI
+                client = OpenAI(
+                    api_key=zai_key,
+                    base_url="https://open.bigmodel.cn/api/paas/v4/"
+                )
+                
+                messages = []
+                if system_instruction:
+                    messages.append({"role": "system", "content": system_instruction})
+                messages.append({"role": "user", "content": prompt})
+                
+                response_format_dict = {"type": "text"}
+                if response_format == "json":
+                    response_format_dict = {"type": "json_object"}
+
+                model_name = settings.ZAI_MODEL or "glm-4.5-air"
+                response = client.chat.completions.create(
+                    model=model_name,
+                    messages=messages,
+                    response_format=response_format_dict
+                )
+                return response.choices[0].message.content
+            except Exception as e:
+                logger.error(f"Z AI / GLM generation error: {e}. Trying next provider...")
+
         # If no LLM keys are configured or all call methods fail, use intelligent rule-based mock responses
         logger.warning("No LLM API keys available or API call failed. Generating intelligent structured mock response.")
         return LLMService._mock_response(prompt, response_format)

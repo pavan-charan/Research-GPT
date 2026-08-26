@@ -7,6 +7,10 @@ from app.services.rag import RAGService
 from app.services.agents import AgentWorkspace
 from app.services.graph import GraphService
 from app.core.llm import LLMService
+from app.db.postgres import Base, engine
+from app.models.postgres_models import Paper
+
+Base.metadata.create_all(bind=engine)
 
 def test_chunker_splitting():
     """Verify that ChunkerService splits documents recursively and preserves structures."""
@@ -37,12 +41,11 @@ def test_query_expansion():
 def test_mock_llm_fallbacks():
     """Verify that LLMService handles fallbacks gracefully when keys are missing."""
     # Temporarily unset keys if any
-    old_gemini = os.environ.get("GEMINI_API_KEY")
-    old_openai = os.environ.get("OPENAI_API_KEY")
-    if "GEMINI_API_KEY" in os.environ:
-        del os.environ["GEMINI_API_KEY"]
-    if "OPENAI_API_KEY" in os.environ:
-        del os.environ["OPENAI_API_KEY"]
+    old_keys = {}
+    for key in ["GEMINI_API_KEY", "OPENAI_API_KEY", "ZAI_API_KEY", "ZHIPU_API_KEY", "GLM_API_KEY"]:
+        if key in os.environ:
+            old_keys[key] = os.environ[key]
+            del os.environ[key]
 
     try:
         response = LLMService.generate_text("parsing test sample metadata", response_format="json")
@@ -54,10 +57,8 @@ def test_mock_llm_fallbacks():
         slide_data = json.loads(slide_response)
         assert len(slide_data.get("slides", [])) > 0
     finally:
-        if old_gemini:
-            os.environ["GEMINI_API_KEY"] = old_gemini
-        if old_openai:
-            os.environ["OPENAI_API_KEY"] = old_openai
+        for k, v in old_keys.items():
+            os.environ[k] = v
 
 def test_agent_workspace_synthesis():
     """Verify that multi-agent synthesizer coordinates agent steps and formats reviews."""
