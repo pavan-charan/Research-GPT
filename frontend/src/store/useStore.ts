@@ -1,365 +1,222 @@
 import { create } from "zustand";
+import useSWR from "swr";
 
-const API_BASE = "http://localhost:8000/api/v1";
-
-interface UserInfo {
-  id: string;
-  email: string;
-  full_name: string;
-  role: string;
-}
-
-interface ProjectInfo {
+type User = { id: string; email: string; full_name: string; role: string };
+type Account = { user: User; access_token: string };
+export type Project = {
   id: string;
   name: string;
-  description: string;
-}
-
-interface PaperInfo {
+  description: string | null;
+  created_at: string;
+  paper_count: number;
+};
+export type Paper = {
   id: string;
+  project_id: string;
   title: string;
-  authors: string;
-  year: number;
+  authors: string | null;
   status: string;
+  year: number | null;
   size_bytes: number;
-}
-
-interface Message {
+  created_at: string;
+  error_message?: string | null;
+};
+export type Details = {
+  parsed_details: null | {
+    pages: { page_number: number; text: string }[];
+    metadata: Record<string, string | null>;
+  };
+};
+export type Citation = {
+  marker?: number;
+  paper_id: string;
+  title: string;
+  page: number;
+  text: string;
+};
+export type Message = {
   id: string;
   sender: string;
   content: string;
-  citations?: Array<{
-    paper_id: string;
-    title: string;
-    page: number;
-    text: string;
-  }>;
-  created_at: string;
-}
-
-interface StoreState {
-  token: string | null;
-  user: UserInfo | null;
-  projects: ProjectInfo[];
-  currentProject: ProjectInfo | null;
-  papers: PaperInfo[];
-  conversations: any[];
-  currentConversationId: string | null;
-  messages: Message[];
-  analytics: any | null;
-  loading: boolean;
-  error: string | null;
-  
-  // Actions
-  init: () => void;
-  setError: (msg: string | null) => void;
-  login: (email: string, password: string) => Promise<boolean>;
-  register: (email: string, password: string, fullName: string) => Promise<boolean>;
-  logout: () => void;
-  
-  fetchProjects: () => Promise<void>;
-  createProject: (name: string, description: string) => Promise<void>;
-  deleteProject: (id: string) => Promise<void>;
-  setCurrentProject: (proj: ProjectInfo | null) => void;
-  
-  fetchPapers: (projectId: string) => Promise<void>;
-  uploadPaper: (projectId: string, file: File) => Promise<void>;
-  deletePaper: (paperId: string) => Promise<void>;
-  
-  fetchConversations: (projectId: string) => Promise<void>;
-  createConversation: (projectId: string, title?: string) => Promise<string | null>;
-  fetchMessages: (convId: string) => Promise<void>;
-  sendMessage: (convId: string, query: string) => Promise<void>;
-  
-  fetchAnalytics: () => Promise<void>;
-}
-
-// Helper headers
-export const getHeaders = (token: string | null) => {
-  const h: any = { "Content-Type": "application/json" };
-  if (token) {
-    h["Authorization"] = `Bearer ${token}`;
-  }
-  return h;
+  citations?: Citation[];
+};
+export type Graph = {
+  nodes: { id: string; label: string; properties: { name: string } }[];
+  edges: { source: string; target: string; type: string }[];
+};
+export type Analytics = {
+  recent_papers: Paper[];
+  summary: {
+    total_papers: number;
+    total_projects: number;
+    total_conversations: number;
+    total_queries: number;
+    ai_configured: boolean;
+  };
+  visuals: {
+    methods: { name: string; value: number }[];
+    datasets: { name: string; value: number }[];
+    keywords: { text: string; value: number }[];
+    publication_years: { year: string; count: number }[];
+  };
 };
 
-export const useStore = create<StoreState>((set, get) => ({
-  token: null,
-  user: null,
-  projects: [],
-  currentProject: null,
-  papers: [],
-  conversations: [],
-  currentConversationId: null,
-  messages: [],
-  analytics: null,
-  loading: false,
-  error: null,
-
-  init: () => {
-    if (typeof window !== "undefined") {
-      const storedToken = localStorage.getItem("research_gpt_token");
-      const storedUser = localStorage.getItem("research_gpt_user");
-      if (storedToken && storedUser) {
-        set({ token: storedToken, user: JSON.parse(storedUser) });
-      }
-    }
-  },
-
-  setError: (msg) => set({ error: msg }),
-
-  login: async (email, password) => {
-    set({ loading: true, error: null });
+type Session = {
+  account: Account | null;
+  sample: boolean;
+  ready: boolean;
+  notice: string;
+  init: () => void;
+  enter: (a: Account) => void;
+  explore: () => void;
+  logout: (notice?: string) => void;
+};
+const tokenKey = "research_gpt_token",
+  userKey = "research_gpt_user";
+export const useStore = create<Session>((set) => ({
+  account: null,
+  sample: false,
+  ready: false,
+  notice: "",
+  init() {
     try {
-      const res = await fetch(`${API_BASE}/auth/login-json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password })
+      const access_token = localStorage.getItem(tokenKey);
+      const user = JSON.parse(localStorage.getItem(userKey) || "null");
+      if (access_token && user?.id && user.email)
+        set({ account: { user, access_token } });
+      else if (sessionStorage.getItem("research_sample")) set({ sample: true });
+    } catch {
+      set({
+        notice: "Your previous session could not be restored. Sign in again.",
       });
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.detail || "Authentication failed.");
-      }
-      const data = await res.json();
-      localStorage.setItem("research_gpt_token", data.access_token);
-      localStorage.setItem("research_gpt_user", JSON.stringify(data.user));
-      set({ token: data.access_token, user: data.user, loading: false });
-      return true;
-    } catch (err: any) {
-      set({ error: err.message, loading: false });
-      return false;
+    } finally {
+      set({ ready: true });
     }
   },
-
-  register: async (email, password, fullName) => {
-    set({ loading: true, error: null });
+  enter(account) {
     try {
-      const res = await fetch(`${API_BASE}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, full_name: fullName })
-      });
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.detail || "Registration failed.");
-      }
-      set({ loading: false });
-      return true;
-    } catch (err: any) {
-      set({ error: err.message, loading: false });
-      return false;
+      localStorage.setItem(tokenKey, account.access_token);
+      localStorage.setItem(userKey, JSON.stringify(account.user));
+    } catch {
+      /* Session still works in this tab. */
     }
+    set({ account, sample: false, notice: "" });
   },
-
-  logout: () => {
-    localStorage.removeItem("research_gpt_token");
-    localStorage.removeItem("research_gpt_user");
-    set({ token: null, user: null, projects: [], currentProject: null, papers: [], conversations: [], messages: [] });
-  },
-
-  fetchProjects: async () => {
-    const { token } = get();
-    if (!token) return;
+  explore() {
     try {
-      const res = await fetch(`${API_BASE}/projects/`, {
-        headers: getHeaders(token)
-      });
-      if (res.ok) {
-        const list = await res.json();
-        set({ projects: list });
-      }
-    } catch (err) {
-      console.error(err);
-    }
+      sessionStorage.setItem("research_sample", "1");
+    } catch {}
+    set({ sample: true, notice: "" });
   },
-
-  createProject: async (name, description) => {
-    const { token } = get();
-    if (!token) return;
+  logout(notice = "") {
     try {
-      const res = await fetch(`${API_BASE}/projects/`, {
-        method: "POST",
-        headers: getHeaders(token),
-        body: JSON.stringify({ name, description })
-      });
-      if (res.ok) {
-        get().fetchProjects();
-      }
-    } catch (err) {
-      console.error(err);
-    }
+      localStorage.removeItem(tokenKey);
+      localStorage.removeItem(userKey);
+      sessionStorage.removeItem("research_sample");
+    } catch {}
+    history.replaceState(null, "", location.pathname);
+    set({ account: null, sample: false, notice });
   },
-
-  deleteProject: async (id) => {
-    const { token } = get();
-    if (!token) return;
-    try {
-      const res = await fetch(`${API_BASE}/projects/${id}`, {
-        method: "DELETE",
-        headers: getHeaders(token)
-      });
-      if (res.ok) {
-        get().fetchProjects();
-        if (get().currentProject?.id === id) {
-          set({ currentProject: null });
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  },
-
-  setCurrentProject: (proj) => set({ currentProject: proj }),
-
-  fetchPapers: async (projectId) => {
-    const { token } = get();
-    if (!token) return;
-    try {
-      const res = await fetch(`${API_BASE}/papers/?project_id=${projectId}`, {
-        headers: getHeaders(token)
-      });
-      if (res.ok) {
-        const list = await res.json();
-        set({ papers: list });
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  },
-
-  uploadPaper: async (projectId, file) => {
-    const { token } = get();
-    if (!token) return;
-    try {
-      const formData = new FormData();
-      formData.append("project_id", projectId);
-      formData.append("file", file);
-
-      const res = await fetch(`${API_BASE}/papers/upload`, {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${token}` }, // Form data should let browser set Content-Type boundaries
-        body: formData
-      });
-      if (res.ok) {
-        get().fetchPapers(projectId);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  },
-
-  deletePaper: async (paperId) => {
-    const { token, currentProject } = get();
-    if (!token) return;
-    try {
-      const res = await fetch(`${API_BASE}/papers/${paperId}`, {
-        method: "DELETE",
-        headers: getHeaders(token)
-      });
-      if (res.ok && currentProject) {
-        get().fetchPapers(currentProject.id);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  },
-
-  fetchConversations: async (projectId) => {
-    const { token } = get();
-    if (!token) return;
-    try {
-      const res = await fetch(`${API_BASE}/chat/conversations?project_id=${projectId}`, {
-        headers: getHeaders(token)
-      });
-      if (res.ok) {
-        const list = await res.json();
-        set({ conversations: list });
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  },
-
-  createConversation: async (projectId, title) => {
-    const { token } = get();
-    if (!token) return null;
-    try {
-      const res = await fetch(`${API_BASE}/chat/conversations`, {
-        method: "POST",
-        headers: getHeaders(token),
-        body: JSON.stringify({ project_id: projectId, title })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        get().fetchConversations(projectId);
-        return data.id;
-      }
-    } catch (err) {
-      console.error(err);
-    }
-    return null;
-  },
-
-  fetchMessages: async (convId) => {
-    const { token } = get();
-    if (!token) return;
-    try {
-      const res = await fetch(`${API_BASE}/chat/conversations/${convId}/messages`, {
-        headers: getHeaders(token)
-      });
-      if (res.ok) {
-        const list = await res.json();
-        set({ messages: list, currentConversationId: convId });
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  },
-
-  sendMessage: async (convId, query) => {
-    const { token, messages } = get();
-    if (!token) return;
-    
-    // Optimistic user update
-    const tempUserMsg: Message = {
-      id: Math.random().toString(),
-      sender: "user",
-      content: query,
-      created_at: new Date().toISOString()
-    };
-    set({ messages: [...messages, tempUserMsg] });
-
-    try {
-      const res = await fetch(`${API_BASE}/chat/conversations/${convId}/query`, {
-        method: "POST",
-        headers: getHeaders(token),
-        body: JSON.stringify({ query })
-      });
-      if (res.ok) {
-        get().fetchMessages(convId);
-        // Refresh conversations in case title was updated from default
-        if (get().currentProject) {
-          get().fetchConversations(get().currentProject!.id);
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  },
-
-  fetchAnalytics: async () => {
-    const { token } = get();
-    if (!token) return;
-    try {
-      const res = await fetch(`${API_BASE}/analytics/dashboard`, {
-        headers: getHeaders(token)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        set({ analytics: data });
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  }
 }));
+
+function base() {
+  const url =
+    process.env.NEXT_PUBLIC_API_URL ||
+    `${location.protocol}//${location.hostname}:8000`;
+  return url.replace(/\/(api\/v1\/?)?$/, "") + "/api/v1/";
+}
+export const errorText = (e: unknown) =>
+  e instanceof Error ? e.message : "Something went wrong. Please retry.";
+async function request(path: string, method: string, body?: unknown) {
+  const { account, logout, sample } = useStore.getState();
+  if (sample) throw new Error("Sign in to save changes in your own workspace.");
+  const headers: Record<string, string> = {};
+  if (account) headers.Authorization = "Bearer " + account.access_token;
+  const form = body instanceof FormData;
+  if (body && !form) headers["Content-Type"] = "application/json";
+  let response: Response;
+  try {
+    response = await fetch(base() + path, {
+      method,
+      headers,
+      body: form ? body : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error(
+      "Couldn’t reach the research server. Check the connection and try again.",
+    );
+  }
+  if (!response.ok) {
+    if (
+      response.status === 401 &&
+      account &&
+      account === useStore.getState().account
+    )
+      logout("Session expired. Please sign in again.");
+    const { detail } = await response.json().catch(() => ({}));
+    throw new Error(
+      typeof detail === "string"
+        ? detail
+        : detail?.[0]?.msg || "Request failed. Please try again.",
+    );
+  }
+  return response;
+}
+export async function api<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
+  if (useStore.getState().sample && method === "GET") {
+    const { sampleData } = await import("./sample");
+    return sampleData(path) as T;
+  }
+  return (await request(path, method, body)).json();
+}
+export async function authenticate(
+  email: string,
+  password: string,
+  full_name?: string,
+) {
+  const credentials = { email: email.trim(), password };
+  if (full_name)
+    await api("auth/register", "POST", {
+      ...credentials,
+      full_name: full_name.trim(),
+    });
+  useStore
+    .getState()
+    .enter(await api<Account>("auth/login-json", "POST", credentials));
+}
+export async function download(path: string, filename: string) {
+  const url = URL.createObjectURL(await (await request(path, "GET")).blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+export function useData<T>(
+  path: string | null,
+  refreshInterval?: (data?: T) => number,
+) {
+  return useSWR<T>(path, (key: string) => api<T>(key), {
+    shouldRetryOnError: false,
+    refreshInterval,
+    dedupingInterval: 600,
+  });
+}
+export const paperPath = (id: string) => "papers/?project_id=" + id;
+export const date = (value: string) =>
+  new Date(
+    /Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + "Z",
+  ).toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+export const pending = (p: Paper) =>
+  !["completed", "failed"].includes(p.status);
+export const go = (path: string) => {
+  location.hash = path;
+};
