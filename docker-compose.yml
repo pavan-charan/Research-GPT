@@ -1,89 +1,75 @@
 services:
   postgres:
     image: postgres:15-alpine
-    container_name: researchgpt-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: researchuser
-      POSTGRES_PASSWORD: researchpassword
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-researchpassword}
       POSTGRES_DB: researchgpt
-    ports:
-      - "5434:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U researchuser -d researchgpt"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
   mongodb:
     image: mongo:6.0
-    container_name: researchgpt-mongodb
     restart: unless-stopped
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongodata:/data/db
-
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongodata:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
   neo4j:
     image: neo4j:5.12-community
-    container_name: researchgpt-neo4j
     restart: unless-stopped
-    ports:
-      - "7474:7474"
-      - "7687:7687"
+    ports: ["127.0.0.1:7474:7474", "127.0.0.1:7687:7687"]
     environment:
-      - NEO4J_AUTH=neo4j/researchpassword
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-researchpassword}
     volumes:
       - neo4jdata:/data
       - neo4jplugins:/plugins
-
-  chroma:
-    image: chromadb/chroma:0.4.15
-    container_name: researchgpt-chroma
-    restart: unless-stopped
-    ports:
-      - "8002:8000"
-    environment:
-      - IS_PERSISTENT=TRUE
-      - PERSIST_DIRECTORY=/chroma/data
-    volumes:
-      - chromadata:/chroma/data
-
   backend:
     build:
       context: ./backend
-      dockerfile: Dockerfile
-    container_name: researchgpt-backend
+      args:
+        EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-keyword}
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+    ports: ["127.0.0.1:8000:8000"]
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
-      - DATABASE_URL=postgresql://researchuser:researchpassword@postgres:5432/researchgpt
-      - CHROMA_HOST=chroma
-      - CHROMA_PORT=8000
-      - MONGODB_URL=mongodb://mongodb:27017
-      - NEO4J_URI=bolt://neo4j:7687
+      HOST: 0.0.0.0
+      PORT: "8000"
+      DATABASE_URL: postgresql://researchuser:${POSTGRES_PASSWORD:-researchpassword}@postgres:5432/researchgpt
+      MONGODB_URL: mongodb://mongodb:27017
+      NEO4J_URI: bolt://neo4j:7687
+      CHROMA_HOST: ""
+      LOCAL_STORAGE_DIR: /app/data/storage
+    volumes:
+      - backenddata:/app/data
     depends_on:
-      - postgres
-      - mongodb
-      - neo4j
-      - chroma
-
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      neo4j:
+        condition: service_started
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
-    container_name: researchgpt-frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
     restart: unless-stopped
-    ports:
-      - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
-    depends_on:
-      - backend
-
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [backend]
 volumes:
   pgdata:
   mongodata:
   neo4jdata:
   neo4jplugins:
-  chromadata:
+  backenddata:

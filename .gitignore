@@ -26,6 +26,11 @@ data/
 *.db
 *.json
 !package.json
+!package-lock.json
+*.tsbuildinfo
+.ruff_cache/
+test-results/
+playwright-report/
 !tsconfig.json
 !plugin.json
 !metadata.json
